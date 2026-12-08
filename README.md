@@ -67,3 +67,11 @@ git pull origin main
 ```
 
 The first-time setup for this folder has already been completed. GitHub authentication must be available through Git Credential Manager or your configured Git credential helper.
+
+## Deploying to Vercel
+
+The repository includes a Python Function at `api/index.py` and a rewrite for the browser's `/api/*` requests. Vercel serves the website assets from the project and sends API calls to the existing Python handlers. Pushes to `main` can trigger the connected Vercel project's Git deployment.
+
+The Vercel Function currently puts SQLite in `/tmp`, which is temporary server storage. It supports a deployment preview, but tickets, accounts, and settings are not guaranteed to survive a cold start or be shared across Function instances. Before using the hosted app with real residents, connect a persistent database and migrate the SQLite data layer. The local Python server continues to use the project SQLite file.
+
+For Vercel deployment troubleshooting, check the project’s latest deployment build and function logs in the Vercel dashboard. The Vercel CLI in this workspace currently has an invalid login token, so it cannot inspect or deploy to the connected Vercel project until its CLI authentication is refreshed.

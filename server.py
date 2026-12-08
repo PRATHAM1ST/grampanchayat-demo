@@ -417,7 +417,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.messaging_webhook()
         cookie=None
         try:
-            require(self.headers.get("Host")==HOST and self.headers.get("Origin") in (None,"http://"+HOST),"Invalid origin.")
+            host=self.headers.get("Host","")
+            forwarded=self.headers.get("X-Forwarded-Proto","http").split(",")[0].strip()
+            origin=self.headers.get("Origin")
+            require(host and (not origin or origin.rstrip("/") == forwarded+"://"+host),
+                    "Invalid origin.")
             n=int(self.headers.get("Content-Length","0"))
             require(0<n<=850000 and self.headers.get_content_type()=="application/json","Invalid request.")
             p=json.loads(self.rfile.read(n))
