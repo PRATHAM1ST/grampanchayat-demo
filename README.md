@@ -24,10 +24,10 @@ The local demo offers role selection. To use named staff accounts, stop the serv
 
 ## Interface references
 
-The site uses the official UX4G 2.0.8 HTML stylesheet with button, form control, and alert components. The mobile layouts, visual hierarchy, and regional type follow the DBIM toolkit and the GIGW accessibility and quality guidance. The village photograph is generated for the fictional Navapura demo. A live rollout requires formal review of the full GIGW checklist and approved Panchayat identity.
+Resident and staff routes load the official ux4g-web-components 3.4.0 stylesheet and its assets from this repository. Shared templates use its buttons, input fields, native selects, checkboxes, cards, status tags, alerts, and timelines. Staff queues use its tab styling and responsive table. Native HTML handles disclosure, validation, and keyboard interaction. The village masthead, ticket document layout, and translations are specific to Gram Setu. The mobile layouts, visual hierarchy, and regional type follow the DBIM toolkit and the GIGW accessibility and quality guidance. The village photograph is generated for the fictional Navapura demo. A live rollout requires formal review of the full GIGW checklist and approved Panchayat identity.
 
 - [UX4G components](https://www.ux4g.gov.in/components)
-- [UX4G HTML installation](https://doc.ux4g.gov.in/category/getting-started.php)
+- [Official UX4G web component package and installation](https://github.com/ux4g-negd/web_design_system)
 - [DBIM mobile app guidance](https://dbimtoolkit.digifootprint.gov.in/dbim-applications?type=mobile_apps&slug=user-interface-and-user-experience-ui--ux-design)
 - [GIGW 3.0 guidelines](https://guidelines.india.gov.in/guidelines/)
 

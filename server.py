@@ -453,9 +453,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         name=urlsplit(self.path).path
         files={"/workspace.js":("workspace.js","text/javascript; charset=utf-8"),"/gu.js":("gu.js","text/javascript; charset=utf-8"),"/":("index.html","text/html; charset=utf-8"),"/app.js":("app.js","text/javascript; charset=utf-8"),"/style.css":("style.css","text/css; charset=utf-8")}
-        asset = re.fullmatch(r"/assets/([a-z0-9.-]+)\.(woff2|webp|mp3|css)",name)
+        asset = re.fullmatch(r"/assets/(?:ux4g/(?:assets/(?:fonts|images)/)?)?([A-Za-z0-9.-]+)\.(woff2|ttf|otf|svg|webp|mp3|css)",name)
         if asset:
-            content_types={"woff2":"font/woff2","webp":"image/webp","mp3":"audio/mpeg","css":"text/css"}
+            content_types={"ttf":"font/ttf","otf":"font/otf","svg":"image/svg+xml","woff2":"font/woff2","webp":"image/webp","mp3":"audio/mpeg","css":"text/css"}
             path=ROOT/name.lstrip("/")
             if path.is_file():
                 return self.reply(200,path.read_bytes(),content_types[asset[2]])
