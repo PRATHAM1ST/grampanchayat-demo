@@ -210,7 +210,6 @@ Call resident|રહેવાસીને ફોન કરો
 ◷ Call later|◷ પછી ફોન કરો
 Call outcome saved.|ફોનનું પરિણામ સાચવ્યું.
 Ticket updated.|ટિકિટ અપડેટ થઈ.
-Dark mode|ઘેરો દેખાવ
 Update notifications (with permission to discuss the issue)|અપડેટના સંદેશા (સમસ્યા વિશે વાત કરવાની પરવાનગી સાથે)
 None|કોઈ નહીં
 Web|વેબ

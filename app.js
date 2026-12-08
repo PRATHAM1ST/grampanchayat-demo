@@ -309,18 +309,9 @@ function renderAccessTools() {
     <button type="button" data-size="10" aria-label="${t('Larger text','बड़ा पाठ')}" ${size>=130?'disabled':''}>A+</button>
     <button type="button" data-contrast aria-label="${t('High contrast','उच्च कंट्रास्ट')}" aria-pressed="${contrast}">◐</button>
   </div>`;
-  const theme=localStorage.getItem('gramsetu.theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
-  document.documentElement.dataset.theme=theme;
-  tool.querySelector('.access-controls').insertAdjacentHTML('beforeend',
-    `<button type="button" data-theme-toggle aria-label="${t('Dark mode','गहरा रंग मोड')}" aria-pressed="${theme==='dark'}">◒</button>`);
-  tool.querySelector('[data-theme-toggle]').onclick=()=>{
-    localStorage.setItem('gramsetu.theme',theme==='dark'?'light':'dark');
-    renderAccessTools();
-    tool.querySelector('[data-theme-toggle]').focus();
-  };
   tool.onclick = event => {
     const button = event.target.closest('button');
-    if (!button || button.hasAttribute('data-theme-toggle')) return;
+    if (!button) return;
     if (button.hasAttribute('data-size')) {
       const step = Number(button.dataset.size);
       localStorage.setItem('gramsetu.textSize',step ? Math.min(130,Math.max(90,size+step)) : 100);

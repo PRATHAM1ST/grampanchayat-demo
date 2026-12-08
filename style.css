@@ -1,7 +1,7 @@
 @font-face{font-family:Instrument Sans;src:url(/assets/instrument.woff2) format("woff2");font-weight:400 700;font-display:swap}
 @font-face{font-family:Noto Gujarati;src:url(/assets/gujarati.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0A80-0AFF,U+200C-200D}
 @font-face{font-family:Noto Devanagari;src:url(/assets/devanagari.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0900-097F,U+200C-200D}
-:root{color-scheme:light;--ink:#152839;--muted:#445665;--primary:#154d52;--hero:#103c43;--paper:#f5f7f5;--line:#cad5d5;--plain:#fff;--accent:#ffd287;--focus:#985600}
+:root{color-scheme:only light;--ink:#152839;--muted:#445665;--primary:#154d52;--hero:#103c43;--paper:#f5f7f5;--line:#cad5d5;--plain:#fff;--accent:#ffd287;--focus:#985600}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.65 "Instrument Sans","Noto Gujarati","Noto Devanagari",system-ui,sans-serif}
 header,footer,main{width:min(1160px,calc(100% - 36px));margin:auto}
@@ -59,7 +59,7 @@ main:has(.board-heading) .row strong{color:var(--primary);text-decoration:underl
 .hero + section{background:var(--plain);padding:1.5rem;border-bottom:3px solid var(--primary)}
 [hidden]{display:none!important}
 
-/* Staff workspace and themes */
+/* Staff workspace */
 .record-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:1.3rem;align-items:start}
 .record-layout>section,.record-layout .panel:first-child{margin-top:0}
 .record-layout aside{min-width:0}
@@ -77,13 +77,6 @@ main:has(.board-heading) .row strong{color:var(--primary);text-decoration:underl
 .ticket-list{padding:0;margin:0;list-style:none}.ticket-list-row{display:grid;grid-template-columns:minmax(0,3fr) minmax(6rem,1.3fr) minmax(4rem,.8fr) minmax(5rem,.8fr);align-items:center;gap:.8rem;padding:.75rem .4rem;border-top:1px solid var(--line)}
 .ticket-list-row a{overflow-wrap:anywhere}.ticket-list-row small,.ticket-list-row strong{display:block}.ticket-list-row time,.ticket-count{color:var(--muted);font-size:.86rem}
 .ticket-list-row .tag{justify-self:start}.tag[data-stage="Overdue"],.tag[data-stage="Disputed"]{background:#f8dfda;color:#762c24}.tag[data-stage="In progress"],.tag[data-stage="Assigned"]{background:#e0e9ff;color:#253e76}.tag[data-stage="Work reported complete"]{background:#dcefe3;color:#245135}
-:root[data-theme="dark"]{color-scheme:dark;--paper:#111a23;--plain:#1b2835;--ink:#f0f5f9;--muted:#b5c5d2;--line:#455867;--primary:#8fe1d6;--hero:#142d37;--focus:#ffd287}
-[data-theme="dark"] .btn.primary,[data-theme="dark"] button.primary,[data-theme="dark"] .access-controls button[aria-pressed=true]{color:#11262a}
-[data-theme="dark"] .examples,[data-theme="dark"] .metrics div,[data-theme="dark"] .icon{background:#233a46;color:var(--ink)}
-[data-theme="dark"] .tile:hover,[data-theme="dark"] main:has(.board-heading) .row:hover{background:#263a47}
-[data-theme="dark"] input,[data-theme="dark"] select,[data-theme="dark"] textarea{background-color:var(--plain);color:var(--ink)}
-[data-theme="dark"] .form-select{background-image:none}
-[data-theme="dark"].high-contrast{--ink:#fff;--muted:#fff;--plain:#151515;--paper:#000;--line:#aaa;--hero:#111}
 #notice.show{left:auto;right:1rem;background:var(--hero);color:white;border:1px solid var(--line);max-width:min(90vw,32rem)}
 @media(max-width:740px){.record-layout{grid-template-columns:1fr;gap:.4rem}.ticket-list-row{grid-template-columns:minmax(0,2fr) minmax(5rem,1fr);gap:.35rem .7rem}.ticket-list-row time{justify-self:start}}
 input[type="search"] { background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2718%27 height=%2718%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23708085%27 stroke-width=%272%27%3E%3Ccircle cx=%2710%27 cy=%2710%27 r=%276%27/%3E%3Cpath d=%27m15 15 6 6%27/%3E%3C/svg%3E"); }
