@@ -1,9 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": "/api"
-    }
+    {"source": "/webhooks/twilio", "destination": "/api?route=incoming-twilio"},
+    {"source": "/api/:action", "destination": "/api?route=:action"}
   ]
 }

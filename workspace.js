@@ -17,7 +17,8 @@ function ticketDocument(ticket) {
 }
 
 function shareTools({id,status}) {
-  const text = encodeURIComponent(t('Gram Setu ticket','ग्राम सेतु टिकट')+' '+id+' · '+statusText(status));
+  const tracking = location.protocol === 'https:' ? '\n'+location.origin+'/#find' : '';
+  const text = encodeURIComponent(t('Gram Setu ticket','ग्राम सेतु टिकट')+' '+id+' · '+statusText(status)+tracking);
   return `<details class="share-tools"><summary>${glyph('↗')}Share update</summary>
     <div class="actions">
       <a class="btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=${text}">WhatsApp</a>

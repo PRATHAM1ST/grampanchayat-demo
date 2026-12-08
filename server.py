@@ -24,7 +24,13 @@ PORT = int(os.getenv("GRAM_PORT", "8765"))
 HOST = f"127.0.0.1:{PORT}"
 PEOPLE = {"Operator": "Suman", "Official": "Ravi", "Supervisor": "Meera", "Admin": "Anita"}
 CATEGORIES = ["Streetlights", "Drains", "Sanitation", "Water points"]
-SESSIONS = {}
+def connect_db():
+    url = os.getenv("TURSO_DATABASE_URL")
+    if url:
+        import libsql
+        return libsql.connect(database=url, auth_token=os.environ["TURSO_AUTH_TOKEN"])
+    return sqlite3.connect(DB)
+
 CLOSED_CALL = {"Completed", "Wrong number", "Emergency redirected", "Cancelled", "Information only", "No actionable issue", "Unreachable"}
 TRANSITIONS = {
     "Received": ["Under review", "Assigned"], "Under review": ["Assigned", "Referred", "Linked duplicate", "Out of scope"],
@@ -45,8 +51,9 @@ def keyhash(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
 def init():
-    with closing(sqlite3.connect(DB)) as db, db:
+    with closing(connect_db()) as db, db:
         db.executescript("""
+        CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY, role TEXT, actor TEXT, expires REAL);
         CREATE TABLE IF NOT EXISTS incoming(sid TEXT PRIMARY KEY, ref TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS optouts(phone TEXT, channel TEXT, PRIMARY KEY(phone,channel));
         CREATE TABLE IF NOT EXISTS notifications(seq INTEGER PRIMARY KEY, ref TEXT, phone TEXT, channel TEXT,
@@ -59,8 +66,18 @@ def init():
         CREATE TRIGGER IF NOT EXISTS immutable_update BEFORE UPDATE ON history BEGIN SELECT RAISE(ABORT,'Read only'); END;
         CREATE TRIGGER IF NOT EXISTS immutable_delete BEFORE DELETE ON history BEGIN SELECT RAISE(ABORT,'Read only'); END;
         """)
+        db.execute("BEGIN IMMEDIATE")
         if not get(db, "settings"):
             save(db, "settings", {"owners": {c: ["Ravi","Meera","Meera"] for c in CATEGORIES}, "desk": "Panchayat office", "hours": "Contact the local office for opening hours.", "number": ""})
+
+        admin = os.getenv("GRAM_ADMIN_NAME")
+        password = os.getenv("GRAM_ADMIN_PASSWORD")
+        if admin and password and not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+            add_user(db,admin,"Admin",password)
+            db.execute("DELETE FROM sessions")
+            settings=get(db,"settings")
+            settings["owners"]={category:[admin]*3 for category in settings["owners"]}
+            save(db,"settings",settings)
 
 def save(db, id, row):
     db.execute("INSERT INTO records VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",(id,json.dumps(row)))
@@ -78,10 +95,10 @@ def history(db, id, public=False):
     sql = "SELECT at,actor,public,note,state,(SELECT image FROM evidence WHERE evidence.seq=history.seq) FROM history WHERE id=?"
     if public:
         sql += " AND public=1"
-    return [dict(at=a,actor=b if not public else "",public=c,note=d,image=image,state=json.loads(e)["status"] if public else json.loads(e)) for a,b,c,d,e,image in db.execute(sql+" ORDER BY seq",(id,))]
+    return [dict(at=a,actor=b if not public else "",public=c,note=d,image=image,state=json.loads(e)["status"] if public else json.loads(e)) for a,b,c,d,e,image in db.execute(sql+" ORDER BY seq",(id,)).fetchall()]
 
 def records(db, prefix):
-    return [json.loads(r[0]) for r in db.execute("SELECT data FROM records WHERE id LIKE ? ORDER BY rowid DESC",(prefix+"-%",))]
+    return [json.loads(r[0]) for r in db.execute("SELECT data FROM records WHERE id LIKE ? ORDER BY rowid DESC",(prefix+"-%",)).fetchall()]
 
 def new_id(prefix):
     return prefix+"-"+secrets.token_hex(4).upper()
@@ -114,7 +131,7 @@ def automatic_update(db, row, call):
     body = "ગ્રામ સેતુ: તમારી ટિકિટમાં નવી માહિતી ઉમેરાઈ છે. સંદર્ભ " + row["id"]
     queue_message(db,row,call,channel,body,True)
 
-def inbound(db, sid, channel, phone, body):
+def inbound(db, sid, channel, phone, body, access_code=None):
     if db.execute("SELECT 1 FROM incoming WHERE sid=?", (sid,)).fetchone():
         return
     require(channel in messaging.CHANNELS and re.fullmatch(r"[6-9]\d{9}",phone), "Invalid sender.")
@@ -127,7 +144,7 @@ def inbound(db, sid, channel, phone, body):
             db.execute("INSERT OR IGNORE INTO optouts VALUES(?,?)", (phone,channel))
         db.execute("INSERT INTO incoming VALUES(?,?)",(sid,""))
         return
-    row = dict(id=new_id("CB"),phone=phone,key=keyhash(secrets.token_urlsafe()),status="Queued",
+    row = dict(id=new_id("CB"),phone=phone,key=keyhash(access_code or secrets.token_urlsafe()),status="Queued",
                created=now(),language="ગુજરાતી",shared="Other",safe="Ask for me first",window="",hamlet="",
                retry="",operator="",duplicate=False,source=channel,incomingMessage=body)
     if sid.startswith("demo-"):
@@ -137,19 +154,23 @@ def inbound(db, sid, channel, phone, body):
     db.execute("INSERT INTO incoming VALUES(?,?)",(sid,row["id"]))
     return row["id"]
 
+def deliver_next():
+    with closing(connect_db()) as db:
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            job = db.execute("SELECT seq,channel,phone,body,automatic,ref FROM notifications WHERE status='Queued' ORDER BY seq LIMIT 1").fetchone()
+            if job:
+                opted_out=db.execute("SELECT 1 FROM optouts WHERE phone=? AND channel=?", (job[2],job[1])).fetchone()
+                db.execute("UPDATE notifications SET status=? WHERE seq=?", ("Opted out" if opted_out else "Sending",job[0]))
+        if job and not opted_out:
+            state, provider = messaging.send(*job[1:])
+            with db:
+                db.execute("UPDATE notifications SET status=?,provider=? WHERE seq=?", (state,provider,job[0]))
+    return bool(job)
+
 def notification_worker():
     while True:
-        with closing(sqlite3.connect(DB)) as db:
-            with db:
-                db.execute("BEGIN IMMEDIATE")
-                job = db.execute("SELECT seq,channel,phone,body,automatic,ref FROM notifications WHERE status='Queued' ORDER BY seq LIMIT 1").fetchone()
-                if job:
-                    opted_out=db.execute("SELECT 1 FROM optouts WHERE phone=? AND channel=?", (job[2],job[1])).fetchone()
-                    db.execute("UPDATE notifications SET status=? WHERE seq=?", ("Opted out" if opted_out else "Sending",job[0]))
-            if job and not opted_out:
-                state, provider = messaging.send(*job[1:])
-                with db:
-                    db.execute("UPDATE notifications SET status=?,provider=? WHERE seq=?", (state,provider,job[0]))
+        deliver_next()
         time.sleep(1)
 
 def dispatch(db, action, p, role, actor=None):
@@ -168,7 +189,7 @@ def dispatch(db, action, p, role, actor=None):
                 raise ValueError('Enter a valid date or time.') from None
         return value
     settings = get(db,"settings")
-    users=[u[0] for u in db.execute("SELECT name FROM users ORDER BY name")]
+    users=[u[0] for u in db.execute("SELECT name FROM users ORDER BY name").fetchall()]
     owners=users or list(PEOPLE.values())
     if action=="mode":
         return {"demo": not users}
@@ -271,7 +292,7 @@ def dispatch(db, action, p, role, actor=None):
         return dict(row={k:v for k,v in row.items() if k!="key"},history=history(db,row["id"]),
                     channels=list(messaging.CHANNELS) if call.get("demoStory") else list({c for c in (call.get("source"),call.get("notify")) if c in messaging.CHANNELS}),
                     notifications=[dict(zip(("channel","body","at","status"), n)) for n in db.execute(
-                        "SELECT channel,body,at,status FROM notifications WHERE ref=? ORDER BY seq DESC LIMIT 20",(row["id"],))],
+                        "SELECT channel,body,at,status FROM notifications WHERE ref=? ORDER BY seq DESC LIMIT 20",(row["id"],)).fetchall()],
                     related=[t["id"] for t in records(db,"GP") if is_call and get(db,t["callback"])["phone"]==call["phone"]])
     if action=="attempt":
         only("Operator","Supervisor","Admin")
@@ -404,11 +425,16 @@ class Handler(BaseHTTPRequestHandler):
             channel="WhatsApp" if source.startswith("whatsapp:") else "SMS"
             require(fields["To"][0].removeprefix("whatsapp:")==messaging.sender(channel),"Invalid receiver.")
             require(source.removeprefix("whatsapp:").startswith("+91"), "Invalid sender.")
-            with closing(sqlite3.connect(DB)) as db, db:
+            with closing(connect_db()) as db, db:
                 db.execute("BEGIN IMMEDIATE")
                 require(db.execute("SELECT 1 FROM users LIMIT 1").fetchone(), "Enable named staff accounts.")
-                inbound(db,fields["MessageSid"][0],channel,source.removeprefix("whatsapp:").removeprefix("+91"),fields["Body"][0].strip())
-            return self.reply(200,b"<Response/>","application/xml")
+                require(not os.getenv("VERCEL") or os.getenv("TURSO_DATABASE_URL"),"Shared database required.")
+                code=secrets.token_urlsafe(12)
+                reference=inbound(db,fields["MessageSid"][0],channel,source.removeprefix("whatsapp:").removeprefix("+91"),fields["Body"][0].strip(),code)
+            reply="<Response/>"
+            if reference:
+                reply=f"<Response><Message>તમારી વિનંતી મળી ગઈ છે. સંદર્ભ {reference}. ખાનગી કોડ {code}. પંચાયતની ટીમ તમને ફોન કરશે.</Message></Response>"
+            return self.reply(200,reply.encode("utf-8"),"application/xml; charset=utf-8")
         except (ValueError,KeyError):
             return self.reply(400,b"Invalid message","text/plain")
 
@@ -428,12 +454,14 @@ class Handler(BaseHTTPRequestHandler):
             action=self.path.removeprefix("/api/")
             cookies=SimpleCookie(self.headers.get("Cookie",""))
             sid=cookies["gp"].value if "gp" in cookies else ""
-            role,actor,expiry=SESSIONS.get(sid,("","",0))
+            with closing(connect_db()) as db:
+                session=db.execute("SELECT role,actor,expires FROM sessions WHERE digest=?", (keyhash(sid),)).fetchone() if sid else None
+            role,actor,expiry=session or ("","",0)
             if expiry<time.time():
                 role=""
             if action=="login":
                 role=p.get("role")
-                with closing(sqlite3.connect(DB)) as db:
+                with closing(connect_db()) as db:
                     if db.execute("SELECT count(*) FROM users").fetchone()[0]:
                         user=db.execute("SELECT name,role,salt,digest FROM users WHERE name=?",(p.get("name",""),)).fetchone()
                         require(user and secrets.compare_digest(user[3],hashlib.pbkdf2_hmac("sha256",p.get("password","").encode(),bytes.fromhex(user[2]),300000).hex()),"Check your name and password.")
@@ -442,15 +470,18 @@ class Handler(BaseHTTPRequestHandler):
                         require(role in PEOPLE,"Select a demo role.")
                         actor=PEOPLE[role]
                 sid=secrets.token_urlsafe(32)
-                SESSIONS[sid]=(role,actor,time.time()+3600)
+                with closing(connect_db()) as db, db:
+                    db.execute("DELETE FROM sessions WHERE expires<?",(time.time(),))
+                    db.execute("INSERT INTO sessions VALUES(?,?,?,?)",(keyhash(sid),role,actor,time.time()+3600))
                 cookie=f"gp={sid}; Path=/; HttpOnly; SameSite=Strict; Max-Age=3600"
                 result={}
             elif action=="logout":
-                SESSIONS.pop(sid,None)
+                with closing(connect_db()) as db, db:
+                    db.execute("DELETE FROM sessions WHERE digest=?",(keyhash(sid),))
                 cookie="gp=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"
                 result={}
             else:
-                with closing(sqlite3.connect(DB)) as db, db:
+                with closing(connect_db()) as db, db:
                     db.execute("BEGIN IMMEDIATE")
                     nonce=p.get("nonce") if action in ("request","ticket") else None
                     if nonce:
@@ -462,6 +493,10 @@ class Handler(BaseHTTPRequestHandler):
                         result=dispatch(db,action,p,role,actor if role else None)
                         if nonce:
                             db.execute("INSERT INTO submissions VALUES(?,?,?)",(nonce,action,json.dumps(result)))
+            if os.getenv("VERCEL") and action in ("notify","assign","ticket","update"):
+                for _ in range(4):
+                    if not deliver_next():
+                        break
             code=200
         except (ValueError,KeyError,TypeError,AttributeError) as err:
             result={"error":str(err)}
@@ -471,7 +506,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__=="__main__":
     init()
     if sys.argv[1:]==["--setup-admin"]:
-        with closing(sqlite3.connect(DB)) as db, db:
+        with closing(connect_db()) as db, db:
             require(not db.execute("SELECT count(*) FROM users").fetchone()[0],"Named accounts are already enabled.")
             name=input("Admin name: ").strip()
             add_user(db,name,"Admin",getpass.getpass("Admin password (12+ characters): "))
@@ -480,7 +515,7 @@ if __name__=="__main__":
             save(db,"settings",config)
         print("Named accounts enabled. Restart the server and sign in to create staff accounts.")
         sys.exit(0)
-    with closing(sqlite3.connect(DB)) as db, db:
+    with closing(connect_db()) as db, db:
         db.execute("UPDATE notifications SET status='Delivery unknown' WHERE status='Sending'")
     threading.Thread(target=notification_worker,daemon=True).start()
     print("Gram Setu local demo at http://"+HOST,flush=True)

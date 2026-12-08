@@ -16,6 +16,7 @@ def credentials():
 
 def sender(channel):
     value = os.getenv("GRAM_WHATSAPP_NUMBER" if channel == "WhatsApp" else "GRAM_SMS_NUMBER", "")
+    value = value.strip().removeprefix("whatsapp:")
     return value if re.fullmatch(r"\+[1-9]\d{7,14}", value) else ""
 
 def verify(url, fields, signature):
