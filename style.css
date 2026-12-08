@@ -86,3 +86,4 @@ main:has(.board-heading) .row strong{color:var(--primary);text-decoration:underl
 [data-theme="dark"].high-contrast{--ink:#fff;--muted:#fff;--plain:#151515;--paper:#000;--line:#aaa;--hero:#111}
 #notice.show{left:auto;right:1rem;background:var(--hero);color:white;border:1px solid var(--line);max-width:min(90vw,32rem)}
 @media(max-width:740px){.record-layout{grid-template-columns:1fr;gap:.4rem}.ticket-list-row{grid-template-columns:minmax(0,2fr) minmax(5rem,1fr);gap:.35rem .7rem}.ticket-list-row time{justify-self:start}}
+input[type="search"] { background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2718%27 height=%2718%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23708085%27 stroke-width=%272%27%3E%3Ccircle cx=%2710%27 cy=%2710%27 r=%276%27/%3E%3Cpath d=%27m15 15 6 6%27/%3E%3C/svg%3E"); }
