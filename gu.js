@@ -1,5 +1,21 @@
 /* Gujarati interface strings. Resident-entered descriptions retain their original wording. */
 const guStrings = Object.fromEntries(`
+Callback requests|ફોનની વિનંતીઓ
+My requests and tickets|મારી વિનંતીઓ અને ટિકિટો
+Use the mobile number on your callback request.|ફોનની વિનંતીમાં આપેલો મોબાઇલ નંબર દાખલ કરો.
+Get demo SMS OTP|ડેમો SMS OTP મેળવો
+Try sample resident|નમૂનાના રહેવાસી તરીકે જુઓ
+Verify mobile number|મોબાઇલ નંબર ચકાસો
+Demo SMS for|આ નંબર માટે ડેમો SMS
+Valid for 5 minutes|૫ મિનિટ માટે માન્ય
+Enter the six-digit OTP|છ અંકનો OTP દાખલ કરો
+Verify and view requests|ચકાસો અને વિનંતીઓ જુઓ
+Resend OTP|ફરી OTP મેળવો
+Change mobile number|મોબાઇલ નંબર બદલો
+No tickets yet.|હજુ કોઈ ટિકિટ નથી.
+No callback requests yet.|હજુ ફોનની કોઈ વિનંતી નથી.
+Incorrect or expired OTP.|OTP ખોટો છે અથવા તેની સમયમર્યાદા પૂરી થઈ છે.
+Sign out|સાઇન આઉટ
 Gram Setu|ગ્રામ સેતુ
 पंचायत सहायता केंद्र|પંચાયત સહાય કેન્દ્ર
 Navapura · Local demonstration|નવાપુરા · સ્થાનિક ડેમો

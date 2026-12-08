@@ -23,5 +23,22 @@ class HostedDemoTest(unittest.TestCase):
         self.assertEqual(item["row"]["status"], "Assigned")
         self.assertEqual(item["notifications"][0]["status"], "Demo only")
         self.assertEqual(action("feedback", id="GP-DEMO05", code="NavapuraDemo", choice="Fixed")["status"], "Resident confirmed")
+        sms = action("requestOtp", phone="૬૦૦૦૦૦૦૦૦૦")
+        with self.assertRaisesRegex(ValueError, "Incorrect or expired"):
+            action("verifyOtp", phone=sms["phone"], otp="invalid")
+        token = action("verifyOtp", phone=sms["phone"], otp=sms["demoOtp"])["token"]
+        with self.assertRaisesRegex(ValueError, "Incorrect or expired"):
+            action("verifyOtp", phone=sms["phone"], otp=sms["demoOtp"])
+        dashboard = action("residentHome", residentToken=token)
+        self.assertEqual(len(dashboard["calls"]), 7)
+        self.assertEqual(len(dashboard["tickets"]), 4)
+        self.assertEqual(action("track", residentToken=token, id=ticket["id"])["status"], "Assigned")
+        other = action("request", phone="6999999999", language="ગુજરાતી", shared="Mine", safe="Yes")
+        with self.assertRaisesRegex(ValueError, "another mobile"):
+            action("cancel", residentToken=token, id=other["id"])
+        self.assertNotIn(other["id"], [c["id"] for c in action("residentHome", residentToken=token)["calls"]])
+        action("residentLogout", residentToken=token)
+        with self.assertRaisesRegex(ValueError, "verify your mobile"):
+            action("residentHome", residentToken=token)
         workspace = None
         self.assertEqual(len(action("board", "Operator")["calls"]), 6)

@@ -176,6 +176,24 @@ def notification_worker():
         deliver_next()
         time.sleep(1)
 
+def normalize_phone(value):
+    digits = str(value).translate(str.maketrans("૦૧૨૩૪૫૬૭૮૯०१२३४५६७८९", "01234567890123456789"))
+    phone = re.sub(r"[\s()-]", "", digits).removeprefix("+91")
+    require(re.fullmatch(r"[6-9]\d{9}", phone), "Enter a valid 10-digit mobile number.")
+    return phone
+
+
+def sample_phone(value):
+    # Older browser workspaces used labels instead of dialable sample numbers.
+    return "6000000000" if re.fullmatch(r"DEMO-0[1-6]", value) else value
+
+
+def resident_session(db, token):
+    session = get(db, "resident-session-" + keyhash(token))
+    require(session and session["expires"] > time.time(), "Please verify your mobile number again.")
+    return session["phone"]
+
+
 def dispatch(db, action, p, role, actor=None):
     actor = actor or PEOPLE.get(role,"Resident")
     def field(k, required=True):
@@ -196,6 +214,34 @@ def dispatch(db, action, p, role, actor=None):
     owners=users or list(PEOPLE.values())
     if action=="mode":
         return {"demo": not users}
+    resident_token = p.get("residentToken", "")
+    if action in ("requestOtp", "verifyOtp", "residentHome", "residentLogout"):
+        require(not users, "SMS simulation is available in demo mode.")
+        if action in ("requestOtp", "verifyOtp"):
+            phone = normalize_phone(field("phone"))
+            challenge = "resident-otp-" + phone
+            if action == "requestOtp":
+                otp = f"{secrets.randbelow(1000000):06d}"
+                save(db, challenge, {"digest": keyhash(otp), "expires": time.time() + 300})
+                return {"phone": phone, "demoOtp": otp}
+            pending = get(db, challenge)
+            otp = field("otp").translate(str.maketrans("૦૧૨૩૪૫૬૭૮૯०१२३४५६७८९", "01234567890123456789"))
+            require(pending and pending["expires"] > time.time() and
+                    secrets.compare_digest(pending["digest"], keyhash(otp)), "Incorrect or expired OTP.")
+            db.execute("DELETE FROM records WHERE id=?", (challenge,))
+            token = secrets.token_urlsafe(32)
+            save(db, "resident-session-" + keyhash(token), {"phone": phone, "expires": time.time() + 3600})
+            return {"token": token}
+        if action == "residentLogout":
+            db.execute("DELETE FROM records WHERE id=?", ("resident-session-" + keyhash(resident_token),))
+            return {}
+        phone = resident_session(db, resident_token)
+        calls = [c for c in records(db, "CB") if sample_phone(c["phone"]) == phone]
+        ids = {c["id"] for c in calls}
+        tickets = [r for r in records(db, "GP") if r["callback"] in ids]
+        def summary(row):
+            return {k: row[k] for k in ("id", "callback", "status", "created", "summary", "hamlet", "due") if k in row}
+        return {"phone": phone, "calls": list(map(summary, calls)), "tickets": list(map(summary, tickets))}
     if action=="adduser":
         only("Admin")
         require(users,"Enable named accounts from the local setup first.")
@@ -212,8 +258,7 @@ def dispatch(db, action, p, role, actor=None):
     if action=="help":
         return {**{k:settings[k] for k in ("desk","hours","number")}, "sms":messaging.sender("SMS"), "whatsapp":messaging.sender("WhatsApp")}
     if action=="request":
-        phone = re.sub(r"[\s()-]", "", field("phone").translate(str.maketrans('૦૧૨૩૪૫૬૭૮૯०१२३४५६७८९','01234567890123456789'))).removeprefix("+91")
-        require(re.fullmatch(r"[6-9]\d{9}",phone),"Enter a valid 10-digit mobile number.")
+        phone = normalize_phone(field("phone"))
         secret = secrets.token_urlsafe(12)
         row = dict(id=new_id("CB"), phone=phone, key=keyhash(secret), status="Queued", created=now(), language=field("language"), shared=field("shared"), safe=field("safe"), window=field("window",False), hamlet=field("hamlet",False), retry="",operator="", duplicate=any(r["phone"]==phone for r in records(db,"CB")))
         preferred=field("notify",False)
@@ -258,7 +303,10 @@ def dispatch(db, action, p, role, actor=None):
             return {"id":call["id"],"code":code}
         action="feedback"
     if action in ("track","feedback","cancel"):
-        require(assisted or secrets.compare_digest(call["key"],keyhash(field("code"))),"Check your reference and access code.")
+        if resident_token:
+            require(not users and resident_session(db, resident_token) == sample_phone(call["phone"]), "This request belongs to another mobile number.")
+        else:
+            require(assisted or secrets.compare_digest(call["key"],keyhash(field("code"))),"Check your reference and access code.")
         if action=="cancel":
             require(is_call and row["status"] in ("Queued","Scheduled"),"This callback has already started.")
             row["status"]="Cancelled"

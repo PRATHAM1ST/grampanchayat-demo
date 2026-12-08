@@ -24,7 +24,7 @@ def seed(db):
         ("આંગણવાડી પાસેના હાથપંપનું હેન્ડલ તૂટી ગયું છે.", "આંગણવાડી", "Water points"),
     ]
     for i, (story, place, category) in enumerate(samples, 1):
-        call = dict(id=f"CB-DEMO{i:02}", phone=f"DEMO-{i:02}", key=server.keyhash("NavapuraDemo"),
+        call = dict(id=f"CB-DEMO{i:02}", phone="6000000000", key=server.keyhash("NavapuraDemo"),
                     status="Queued", created=server.now(), language="ગુજરાતી", shared="Mine",
                     safe="Yes", window="", hamlet=place, retry="", operator="", duplicate=False,
                     demoStory=story, notify="WhatsApp")
@@ -81,7 +81,7 @@ def run(action, envelope):
                 if nonce:
                     db.execute("INSERT INTO submissions VALUES(?,?,?)", (nonce, action, json.dumps(result)))
         reply = {"result": result}
-        if snapshot is None or action not in {"board", "detail", "track", "help", "login", "logout"}:
+        if snapshot is None or action not in {"residentHome", "board", "detail", "track", "help", "login", "logout"}:
             reply["workspace"] = {t: db.execute(f"SELECT * FROM {t} ORDER BY rowid").fetchall() for t in TABLES}
             server.require(len(json.dumps(reply, ensure_ascii=False).encode()) <= LIMIT, "Demo storage is full. Try a smaller attachment.")
         return reply
