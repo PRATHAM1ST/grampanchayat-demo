@@ -1,4 +1,6 @@
 """Vercel entry point for the existing Gram Setu HTTP API."""
+import json
+import sqlite3
 import os
 import sys
 from urllib.parse import parse_qs, urlsplit
@@ -13,7 +15,11 @@ os.environ.setdefault("GRAM_DB", "/tmp/gram-setu.sqlite3")
 
 import server
 
-server.init()
+import hosted_demo
+
+BROWSER_DEMO = not any(os.getenv(key) for key in ("TURSO_DATABASE_URL", "GRAM_ADMIN_NAME", "GRAM_ADMIN_PASSWORD"))
+if not BROWSER_DEMO:
+    server.init()
 
 class handler(server.Handler):
     def do_POST(self):
@@ -25,5 +31,19 @@ class handler(server.Handler):
             self.path = "/api/" + action
         else:
             self.path = path.path
-        super().do_POST()
+        if not BROWSER_DEMO:
+            return super().do_POST()
+        if self.path == "/api/mode":
+            return self.reply(200, b'{"demo":true,"browserDemo":true}', "application/json")
+        if self.path != "/api/demo":
+            return self.reply(404, b'{"error":"Unavailable in the browser demo."}', "application/json")
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            server.require(0 < length <= 4_300_000 and self.headers.get_content_type() == "application/json", "Invalid demo request.")
+            envelope = json.loads(self.rfile.read(length))
+            result = hosted_demo.run(envelope["action"], envelope)
+            code = 200
+        except (ValueError, TypeError, KeyError, AttributeError, sqlite3.Error) as err:
+            result, code = {"error": str(err)}, 400
+        return self.reply(code, json.dumps(result, ensure_ascii=False).encode(), "application/json")
 

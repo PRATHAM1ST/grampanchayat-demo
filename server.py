@@ -50,26 +50,29 @@ def require(value, message):
 def keyhash(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
+def initialize_tables(db):
+    db.executescript("""
+    CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY, role TEXT, actor TEXT, expires REAL);
+    CREATE TABLE IF NOT EXISTS incoming(sid TEXT PRIMARY KEY, ref TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS optouts(phone TEXT, channel TEXT, PRIMARY KEY(phone,channel));
+    CREATE TABLE IF NOT EXISTS notifications(seq INTEGER PRIMARY KEY, ref TEXT, phone TEXT, channel TEXT,
+        body TEXT, automatic INTEGER, at TEXT, status TEXT, provider TEXT DEFAULT '');
+    CREATE TABLE IF NOT EXISTS submissions(nonce TEXT PRIMARY KEY, action TEXT, payload TEXT);
+    CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY, role TEXT NOT NULL, salt TEXT NOT NULL, digest TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS evidence(seq INTEGER PRIMARY KEY, image TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,data TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS history(seq INTEGER PRIMARY KEY,id TEXT,at TEXT,actor TEXT,public INTEGER,note TEXT,state TEXT);
+    CREATE TRIGGER IF NOT EXISTS immutable_update BEFORE UPDATE ON history BEGIN SELECT RAISE(ABORT,'Read only'); END;
+    CREATE TRIGGER IF NOT EXISTS immutable_delete BEFORE DELETE ON history BEGIN SELECT RAISE(ABORT,'Read only'); END;
+    """)
+    db.execute("BEGIN IMMEDIATE")
+    if not get(db, "settings"):
+        save(db, "settings", {"owners": {c: ["Ravi","Meera","Meera"] for c in CATEGORIES}, "desk": "Panchayat office", "hours": "Contact the local office for opening hours.", "number": ""})
+
+
 def init():
     with closing(connect_db()) as db, db:
-        db.executescript("""
-        CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY, role TEXT, actor TEXT, expires REAL);
-        CREATE TABLE IF NOT EXISTS incoming(sid TEXT PRIMARY KEY, ref TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS optouts(phone TEXT, channel TEXT, PRIMARY KEY(phone,channel));
-        CREATE TABLE IF NOT EXISTS notifications(seq INTEGER PRIMARY KEY, ref TEXT, phone TEXT, channel TEXT,
-            body TEXT, automatic INTEGER, at TEXT, status TEXT, provider TEXT DEFAULT '');
-        CREATE TABLE IF NOT EXISTS submissions(nonce TEXT PRIMARY KEY, action TEXT, payload TEXT);
-        CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY, role TEXT NOT NULL, salt TEXT NOT NULL, digest TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS evidence(seq INTEGER PRIMARY KEY, image TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,data TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS history(seq INTEGER PRIMARY KEY,id TEXT,at TEXT,actor TEXT,public INTEGER,note TEXT,state TEXT);
-        CREATE TRIGGER IF NOT EXISTS immutable_update BEFORE UPDATE ON history BEGIN SELECT RAISE(ABORT,'Read only'); END;
-        CREATE TRIGGER IF NOT EXISTS immutable_delete BEFORE DELETE ON history BEGIN SELECT RAISE(ABORT,'Read only'); END;
-        """)
-        db.execute("BEGIN IMMEDIATE")
-        if not get(db, "settings"):
-            save(db, "settings", {"owners": {c: ["Ravi","Meera","Meera"] for c in CATEGORIES}, "desk": "Panchayat office", "hours": "Contact the local office for opening hours.", "number": ""})
-
+        initialize_tables(db)
         admin = os.getenv("GRAM_ADMIN_NAME")
         password = os.getenv("GRAM_ADMIN_PASSWORD")
         if admin and password and not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():

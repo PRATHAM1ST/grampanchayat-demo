@@ -18,7 +18,36 @@ let access='',board=null,receipt=null,routeVersion=0;
 const titles={'Queued':['We received your request','आपका अनुरोध मिल गया है'],'Scheduled':['We will call you','हम आपको फ़ोन करेंगे'],'Received':['Your problem has been recorded','आपकी समस्या दर्ज हो गई है'],'Under review':['The office is reviewing your problem','कार्यालय आपकी समस्या देख रहा है'],'Assigned':['Someone is responsible for this','आपकी समस्या की ज़िम्मेदारी सौंप दी गई है'],'In progress':['Work is being done','काम चल रहा है'],'Waiting':['There is a delay','काम में देरी है'],'Referred':['Another office needs to handle this','यह समस्या दूसरे कार्यालय को भेजी गई है'],'Work reported complete':['The office says the work is complete','कार्यालय के अनुसार काम पूरा हुआ है'],'Disputed':['You told us the problem is still there','आपने बताया कि समस्या अभी भी है'],'Resident confirmed':['You confirmed it is fixed','आपने ठीक होने की पुष्टि की'],'Closed':['This case is closed','यह मामला बंद हो गया है'],'Reopened':['The case is open again','मामला फिर से खोला गया है']};
 const statusText=s=>titles[s]?t(...titles[s]):s;
 function message(s){const n=document.querySelector('#notice');n.textContent=lang()==='gu'?localize(s):s;n.className='show';clearTimeout(message.timer);message.timer=setTimeout(()=>n.className='',6500)}
-async function api(path,data={}){const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+async function postApi(path, data) {
+  const response = await fetch('/api/' + path, {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)
+  });
+  if (!response.ok && !response.headers.get('content-type')?.includes('application/json')) {
+    throw Error(t('Service unavailable. Please try again.', 'सेवा उपलब्ध नहीं है। फिर से प्रयास करें।'));
+  }
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error);
+  return result;
+}
+let modeRequest;
+async function api(action, data = {}) {
+  modeRequest ??= postApi('mode', {}).catch(error => { modeRequest = null; throw error; });
+  const mode = await modeRequest;
+  if (action === 'mode') return mode;
+  if (!mode.browserDemo) return postApi(action, data);
+
+  const key = 'gramsetu.demo.v1';
+  const transact = async () => {
+    const workspace = JSON.parse(localStorage.getItem(key));
+    const role = sessionStorage.getItem(key + '.role') || '';
+    const reply = await postApi('demo', {action, data, workspace, role});
+    if (reply.workspace) localStorage.setItem(key, JSON.stringify(reply.workspace));
+    if (action === 'login') sessionStorage.setItem(key + '.role', data.role);
+    if (action === 'logout') sessionStorage.removeItem(key + '.role');
+    return reply.result;
+  };
+  return navigator.locks.request(key, transact);
+}
 function panel(title,content){return `<section class="panel"><h2>${esc(title)}</h2>${content}</section>`}
 function narrow(title,content,to='home'){main.innerHTML=`<div class="narrow">${back(to)}<h1>${esc(title)}</h1>${content}</div>`}
 function form(id,body,action){return `<form id="${id}" class="panel">${body}<div class="actions">${submit(action)}</div></form>`}
