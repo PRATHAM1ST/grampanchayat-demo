@@ -1,0 +1,16 @@
+{
+  "name": "gram-setu-ui-checks",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Optional development checks for the dependency-free Gram Setu frontend",
+  "scripts": {
+    "test": "node --test test_ui.js test_app.cjs",
+    "test:unit": "node --test test_ui.js"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

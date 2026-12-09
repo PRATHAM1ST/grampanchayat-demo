@@ -2,6 +2,12 @@
 
 ગુજરાતના ગ્રામજનો માટે ફોન આધારિત પંચાયત સહાય કેન્દ્રનો સ્થાનિક પ્રોટોટાઇપ. રહેવાસી ફોનની વિનંતી કરે છે, સહાયક સમસ્યા સાંભળીને ટિકિટ બનાવે છે, અને કામ થયા પછી રહેવાસી પરિણામની પુષ્ટિ કરે છે. નવાપુરા આ ડેમો માટેનું કાલ્પનિક ગામ છે.
 
+## UI and UX update — 9 December 2026
+
+This version implements the UI and flow improvements reviewed for the existing Gram Setu demo. It keeps the vanilla JavaScript frontend, Python backend, official UX4G assets, three interface languages, and existing staff roles. No frontend build step is needed to run the app.
+
+Start with [UPDATE_NOTES.md](UPDATE_NOTES.md) for the change summary, audit coverage, configuration steps, and verification limits. [UPDATED_FILES.md](UPDATED_FILES.md) lists the files changed from the supplied repository revision. The optional Node dependencies are for tests only.
+
 ## Run locally
 
 Use Python 3.11 or later. No package installation is needed.
@@ -24,7 +30,7 @@ The local demo offers role selection. To use named staff accounts, stop the serv
 
 ## Interface references
 
-Resident and staff routes load the official ux4g-web-components 3.4.0 stylesheet and its assets from this repository. Shared templates use its buttons, input fields, native selects, checkboxes, cards, status tags, alerts, and timelines. Staff queues use its tab styling and responsive table. Native HTML handles disclosure, validation, and keyboard interaction. The village masthead, ticket document layout, and translations are specific to Gram Setu. The mobile layouts, visual hierarchy, and regional type follow the DBIM toolkit and the GIGW accessibility and quality guidance. The village photograph is generated for the fictional Navapura demo. A live rollout requires formal review of the full GIGW checklist and approved Panchayat identity.
+Resident and staff routes load the official ux4g-web-components 3.4.0 stylesheet and its assets from this repository. Shared templates use its buttons, input fields, native selects, checkboxes, cards, status tags, alerts, and timelines. Staff queues use its tab styling and responsive table. Native HTML handles disclosure, validation, and keyboard interaction. The village masthead, ticket document layout, and translations are specific to Gram Setu. The responsive layouts, visual hierarchy, and regional typography are informed by the DBIM toolkit and GIGW guidance. This update is not a GIGW or WCAG conformance certification. The village photograph is generated for the fictional Navapura demo. A live rollout requires formal review of the full GIGW checklist and approved Panchayat identity.
 
 - [UX4G components](https://www.ux4g.gov.in/components)
 - [Official UX4G web component package and installation](https://github.com/ux4g-negd/web_design_system)
@@ -33,11 +39,28 @@ Resident and staff routes load the official ux4g-web-components 3.4.0 stylesheet
 
 ## Verification
 
-```powershell
-python -m unittest -v test_workflow
+Backend and hosted-routing regression tests use temporary databases:
+
+```sh
+python -m unittest -v test_workflow test_hosted_demo test_http
 ```
 
-The tests create temporary databases. Local application records persist in `panchayat.sqlite3`. The service binds to loopback. Calls are made manually. The prototype does not send SMS, dial residents automatically, or connect to government systems. A live rollout requires the Panchayat's approved desk details, operators, service commitments, hosting with HTTPS, backups and retention settings.
+Dependency-free frontend helper tests need Node 20 or later:
+
+```sh
+node --test test_ui.js
+```
+
+To also run the full app in a simulated DOM with mocked API responses:
+
+```sh
+npm ci --ignore-scripts
+npm test
+```
+
+These tests exercise form state, rendering and API contracts. DOM simulation does not measure responsive layout or replace keyboard and screen-reader testing in a real browser.
+
+The tests create temporary databases. Local application records persist in `panchayat.sqlite3`. The service binds to loopback. Calls are made manually. Demo mode records simulated messages. Named-account installations can send messages through a configured provider; configuration is not proof of delivery. The app does not dial residents automatically or connect to government systems. A live rollout requires the Panchayat's approved desk details, operators, service commitments, hosting with HTTPS, backups and retention settings.
 
 
 ## WhatsApp and SMS
@@ -66,7 +89,7 @@ To download the latest published changes:
 git pull origin main
 ```
 
-The first-time setup for this folder has already been completed. GitHub authentication must be available through Git Credential Manager or your configured Git credential helper.
+The downloadable project ZIP does not include Git history. To update your existing checkout, copy the files from the changed-files ZIP over the matching paths, review the diff, and run the tests before committing. Preserve your local database and environment configuration. GitHub authentication is required only if you choose to push changes.
 
 ## Deploying to Vercel
 

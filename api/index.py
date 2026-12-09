@@ -34,7 +34,8 @@ class handler(server.Handler):
         if not BROWSER_DEMO:
             return super().do_POST()
         if self.path == "/api/mode":
-            return self.reply(200, b'{"demo":true,"browserDemo":true}', "application/json")
+            result = {**server.messaging_mode(True, isolated=True), "browserDemo": True}
+            return self.reply(200, json.dumps(result).encode(), "application/json")
         if self.path != "/api/demo":
             return self.reply(404, b'{"error":"Unavailable in the browser demo."}', "application/json")
         try:

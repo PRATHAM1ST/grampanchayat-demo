@@ -2,7 +2,7 @@
 import json
 import sqlite3
 from contextlib import closing
-from datetime import date, timedelta
+from datetime import datetime, timedelta
 
 import server
 
@@ -15,6 +15,12 @@ LIMIT = 3_000_000
 
 
 def seed(db):
+    reference_time = datetime.fromisoformat(server.now())
+    ages = [timedelta(hours=5), timedelta(hours=2), timedelta(minutes=45),
+            timedelta(days=3), timedelta(days=6), timedelta(days=8)]
+    def timestamp(value):
+        return value.isoformat(timespec="seconds")
+
     samples = [
         ("નિશાળ પાસેની બે સ્ટ્રીટલાઇટ ત્રણ દિવસથી બંધ છે.", "પ્રાથમિક શાળા", "Streetlights"),
         ("પાણીની ટાંકી પાસેનો નળ સતત ટપકે છે.", "ટાંકીવાસ", "Water points"),
@@ -24,30 +30,45 @@ def seed(db):
         ("આંગણવાડી પાસેના હાથપંપનું હેન્ડલ તૂટી ગયું છે.", "આંગણવાડી", "Water points"),
     ]
     for i, (story, place, category) in enumerate(samples, 1):
+        created = reference_time - ages[i - 1]
         call = dict(id=f"CB-DEMO{i:02}", phone="6000000000", key=server.keyhash("NavapuraDemo"),
-                    status="Queued", created=server.now(), language="ગુજરાતી", shared="Mine",
+                    status="Queued", created=timestamp(created), language="ગુજરાતી", shared="Mine",
                     safe="Yes", window="", hamlet=place, retry="", operator="", duplicate=False,
                     demoStory=story, notify="WhatsApp")
-        server.event(db, call, "Resident", "We received your request.", True)
+        server.event(db, call, "Resident", "We received your request.", True, at=timestamp(created))
         if i < 4:
             continue
         call.update(status="Connected", operator="Suman")
-        server.event(db, call, "Suman", "Connected", True)
+        server.event(db, call, "Suman", "A help-desk operator spoke with the resident.", True,
+                     at=timestamp(created + timedelta(minutes=10)))
+        ticket_created = created + timedelta(minutes=20)
         ticket = dict(id=f"GP-DEMO{i:02}", callback=call["id"], category=category, summary=story,
-                      location=place, owner="Ravi", created=server.now(),
-                      due=str(date.today() + timedelta(days=2)))
-        states = ["Received", "Assigned", "In progress"]
+                      location=place, owner="Ravi", created=timestamp(ticket_created),
+                      due=str(reference_time.date() + timedelta(days=2)))
+        stages = [
+            ("Received", ticket_created, "Your problem has been recorded."),
+            ("Assigned", created + timedelta(hours=2), "Ravi is responsible for the next update."),
+            ("In progress", created + timedelta(days=1), "The assigned team has started work on this issue."),
+        ]
         if i >= 5:
-            states.append("Work reported complete")
+            stages.append(("Work reported complete", created + timedelta(days=4),
+                           "Staff reported that the repair is complete. Please confirm whether it is fixed."))
         if i == 6:
-            states.extend(["Resident confirmed", "Closed"])
-        for state in states:
+            stages.extend([
+                ("Resident confirmed", created + timedelta(days=5), "The resident confirmed that the issue is fixed."),
+                ("Closed", created + timedelta(days=5, hours=2), "The case was closed after the resident confirmed the repair."),
+            ])
+        for state, changed_at, note in stages:
             ticket["status"] = state
             if state == "Work reported complete":
-                ticket["completedOn"] = str(date.today())
-            server.event(db, ticket, "Resident" if state == "Resident confirmed" else "Ravi", state, True)
+                ticket["completedOn"] = str(changed_at.date())
+            if state == "Closed":
+                ticket.update(due="", closedOn=str(changed_at.date()))
+            server.event(db, ticket, "Resident" if state == "Resident confirmed" else "Ravi", note, True,
+                         at=timestamp(changed_at))
         call["status"] = "Completed"
-        server.event(db, call, "Suman", "Issue recorded as " + ticket["id"], True)
+        server.event(db, call, "Suman", "Issue recorded as " + ticket["id"], True,
+                     at=timestamp(created + timedelta(minutes=40)))
 
 
 def run(action, envelope):
@@ -69,8 +90,11 @@ def run(action, envelope):
             result = {}
         elif action == "logout":
             result = {}
+        elif action == "mode":
+            result = server.messaging_mode(True, isolated=True)
         elif action == "help":
-            result = {**server.get(db, "settings"), "sms": "", "whatsapp": ""}
+            settings = server.get(db, "settings")
+            result = {**settings, **server.help_fields(settings), "sms": "", "whatsapp": ""}
         else:
             nonce = data.get("nonce") if action in {"request", "ticket"} else None
             prior = db.execute("SELECT payload FROM submissions WHERE nonce=? AND action=?", (nonce, action)).fetchone() if nonce else None

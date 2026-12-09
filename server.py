@@ -67,7 +67,8 @@ def initialize_tables(db):
     """)
     db.execute("BEGIN IMMEDIATE")
     if not get(db, "settings"):
-        save(db, "settings", {"owners": {c: ["Ravi","Meera","Meera"] for c in CATEGORIES}, "desk": "Panchayat office", "hours": "Contact the local office for opening hours.", "number": ""})
+        save(db, "settings", {"owners": {c: ["Ravi","Meera","Meera"] for c in CATEGORIES},
+                              "desk": "", "hours": "", "number": "", "responseTime": ""})
 
 
 def init():
@@ -89,9 +90,9 @@ def get(db, id):
     r = db.execute("SELECT data FROM records WHERE id=?",(id,)).fetchone()
     return json.loads(r[0]) if r else None
 
-def event(db, row, actor, note, public=False):
+def event(db, row, actor, note, public=False, *, at=None):
     snapshot = {k:row.get(k) for k in ("status","owner","category","due","linked","summary","location","retry","ref","department") if k in row}
-    db.execute("INSERT INTO history(id,at,actor,public,note,state) VALUES(?,?,?,?,?,?)",(row["id"],now(),actor,public,note,json.dumps(snapshot)))
+    db.execute("INSERT INTO history(id,at,actor,public,note,state) VALUES(?,?,?,?,?,?)",(row["id"],at or now(),actor,public,note,json.dumps(snapshot)))
     save(db,row["id"],row)
 
 def history(db, id, public=False):
@@ -188,6 +189,20 @@ def sample_phone(value):
     return "6000000000" if re.fullmatch(r"DEMO-0[1-6]", value) else value
 
 
+def help_fields(settings):
+    """Old saved settings may predate one or more optional contact fields."""
+    return {key: settings.get(key, "") for key in ("desk", "hours", "number", "responseTime")}
+
+
+def messaging_mode(demo, *, isolated=False):
+    """Describe configuration only; never return provider credentials or promise delivery."""
+    account, token = messaging.credentials()
+    ready = bool(re.fullmatch(r"AC[0-9a-fA-F]{32}", account) and token)
+    channels = [channel for channel in messaging.CHANNELS if ready and messaging.sender(channel)] if not (demo or isolated) else []
+    return {"demo": demo, "messagingMode": "demo" if demo else "configured" if channels else "unconfigured",
+            "messagingChannels": channels}
+
+
 def resident_session(db, token):
     session = get(db, "resident-session-" + keyhash(token))
     require(session and session["expires"] > time.time(), "Please verify your mobile number again.")
@@ -202,6 +217,12 @@ def dispatch(db, action, p, role, actor=None):
         return v
     def only(*roles):
         require(role in roles,"This action needs an authorised staff role.")
+    def limited_text(k, limit, label):
+        value = p.get(k, "")
+        require(isinstance(value, str), "Enter the " + label + " as text.")
+        value = value.strip()
+        require(len(value) <= limit, "Use " + str(limit) + " characters or fewer for the " + label + ".")
+        return value
     def validate_date(value):
         if value:
             try:
@@ -213,7 +234,7 @@ def dispatch(db, action, p, role, actor=None):
     users=[u[0] for u in db.execute("SELECT name FROM users ORDER BY name").fetchall()]
     owners=users or list(PEOPLE.values())
     if action=="mode":
-        return {"demo": not users}
+        return messaging_mode(not users)
     resident_token = p.get("residentToken", "")
     if action in ("requestOtp", "verifyOtp", "residentHome", "residentLogout"):
         require(not users, "SMS simulation is available in demo mode.")
@@ -256,11 +277,12 @@ def dispatch(db, action, p, role, actor=None):
         save(db,"settings",settings)
         return {}
     if action=="help":
-        return {**{k:settings[k] for k in ("desk","hours","number")}, "sms":messaging.sender("SMS"), "whatsapp":messaging.sender("WhatsApp")}
+        return {**help_fields(settings), "sms":messaging.sender("SMS"), "whatsapp":messaging.sender("WhatsApp")}
     if action=="request":
         phone = normalize_phone(field("phone"))
+        description = limited_text("description", 1000, "optional description")
         secret = secrets.token_urlsafe(12)
-        row = dict(id=new_id("CB"), phone=phone, key=keyhash(secret), status="Queued", created=now(), language=field("language"), shared=field("shared"), safe=field("safe"), window=field("window",False), hamlet=field("hamlet",False), retry="",operator="", duplicate=any(r["phone"]==phone for r in records(db,"CB")))
+        row = dict(id=new_id("CB"), phone=phone, key=keyhash(secret), status="Queued", created=now(), language=field("language"), shared=field("shared"), safe=field("safe"), window=field("window",False), hamlet=field("hamlet",False), description=description, retry="",operator="", duplicate=any(r["phone"]==phone for r in records(db,"CB")))
         preferred=field("notify",False)
         if preferred in messaging.CHANNELS and row["safe"]=="Yes":
             row["notify"]=preferred
@@ -284,6 +306,8 @@ def dispatch(db, action, p, role, actor=None):
         settings["owners"][category]=[field(x) for x in ("owner","backup","escalation")]
         require(all(v in owners for v in settings["owners"][category]),"Select a staff member.")
         settings.update({k:field(k,False) for k in ("desk","hours","number")})
+        if "responseTime" in p:
+            settings["responseTime"] = limited_text("responseTime", 300, "response expectation")
         save(db,"settings",settings)
         db.execute("INSERT INTO history(id,at,actor,public,note,state) VALUES(?,?,?,?,?,?)",("settings",now(),actor,0,"Ownership and desk configuration",json.dumps(settings)))
         return {}
@@ -322,7 +346,14 @@ def dispatch(db, action, p, role, actor=None):
             else:
                 row["status"]="Resident confirmed" if choice=="Fixed" else "Disputed"
             event(db,row,actor,choice+" "+field("reason",False),True)
-        return dict(followups=[c['id'] for c in records(db,'CB') if c.get('related')==row['id']],id=row["id"],status=row["status"],title=row.get("summary","Callback request"),location=row.get("location",""),due=row.get("due",""),history=history(db,row["id"],True),tickets=[t["id"] for t in records(db,"GP") if t["callback"]==call["id"]])
+        followups = [c for c in records(db, "CB") if c.get("related") == row["id"]]
+        tickets = [t for t in records(db, "GP") if t["callback"] == call["id"]]
+        related = [{"id": item["id"], "title": item.get("summary", "Callback request"), "status": item["status"]}
+                   for item in tickets + followups]
+        return dict(followups=[c["id"] for c in followups], id=row["id"], status=row["status"],
+                    title=row.get("summary", "Callback request"), location=row.get("location", ""),
+                    due=row.get("due", ""), history=history(db, row["id"], True),
+                    tickets=[t["id"] for t in tickets], relatedRecords=related)
     only(*PEOPLE)
     require(role!="Official" or (not is_call and row["owner"]==actor),"This item belongs to another staff member.")
     if action=="notify":
@@ -453,6 +484,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         name=urlsplit(self.path).path
         files={"/workspace.js":("workspace.js","text/javascript; charset=utf-8"),"/gu.js":("gu.js","text/javascript; charset=utf-8"),"/":("index.html","text/html; charset=utf-8"),"/app.js":("app.js","text/javascript; charset=utf-8"),"/style.css":("style.css","text/css; charset=utf-8")}
+        files.update({"/ui-copy.js": ("ui-copy.js", "text/javascript; charset=utf-8"),
+                      "/ui-state.js": ("ui-state.js", "text/javascript; charset=utf-8")})
         asset = re.fullmatch(r"/assets/(?:ux4g/(?:assets/(?:fonts|images)/)?)?([A-Za-z0-9.-]+)\.(woff2|ttf|otf|svg|webp|mp3|css)",name)
         if asset:
             content_types={"ttf":"font/ttf","otf":"font/otf","svg":"image/svg+xml","woff2":"font/woff2","webp":"image/webp","mp3":"audio/mpeg","css":"text/css"}

@@ -372,14 +372,30 @@ function localize(value){
  return str
 }
 let localizing=false;
-function translateTree(root){
- if(localizing||(localStorage.getItem('gramsetu.language')||'gu')!=='gu')return;
- localizing=true;
- try{const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
- while(n=walker.nextNode()){if(n.parentElement?.closest('#language,script,style,textarea,[data-verbatim]'))continue;const next=localize(n.nodeValue);if(next!==n.nodeValue)n.nodeValue=next}
- }finally{localizing=false}
+function localizeHindi(value) {
+ const str=String(value),trim=str.trim();
+ if(typeof hiStrings==='undefined')return str;
+ if(hiStrings[trim])return str.replace(trim,hiStrings[trim]);
+ if(str.includes(' · '))return str.split(' · ').map(localizeHindi).join(' · ');
+ if(trim.endsWith(':'))return str.replace(trim,localizeHindi(trim.slice(0,-1))+':');
+ return str;
 }
-new MutationObserver(changes=>{if((localStorage.getItem('gramsetu.language')||'gu')==='gu'&&changes.some(x=>x.addedNodes.length))translateTree(document.body)}).observe(document.body,{childList:true,subtree:true});
+function translateTree(root) {
+ const language=localStorage.getItem('gramsetu.language')||'gu';
+ if(localizing||!['gu','hi'].includes(language))return;
+ localizing=true;
+ try {
+   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
+   while(node=walker.nextNode()) {
+     if(node.parentElement?.closest('#language,script,style,textarea,[data-verbatim],[translate="no"]'))continue;
+     const next=language==='hi'?localizeHindi(node.nodeValue):localize(node.nodeValue);
+     if(next!==node.nodeValue)node.nodeValue=next;
+   }
+ } finally {localizing=false;}
+}
+new MutationObserver(changes=>{
+ if(changes.some(change=>change.addedNodes.length))translateTree(document.body);
+}).observe(document.body,{childList:true,subtree:true});
 translateTree(document.body);
 async function photoData(file){
  if(!file.type.startsWith('image/'))throw Error('Choose an image file.');
