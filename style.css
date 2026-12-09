@@ -137,6 +137,7 @@ header.ux4g-navbar, .site-header {
 .brand:hover { text-decoration: none; }
 .brand small { display: block; margin-top: .25rem; color: var(--muted); font-size: .75rem; font-weight: 500; }
 .seal { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 11px; background: var(--primary); color: var(--on-primary); font-size: 1.55rem; }
+.menu-toggle { display: none; }
 nav, .ux4g-navbar-links { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem; }
 nav a {
   display: inline-flex;
@@ -444,7 +445,9 @@ main:focus:not(:focus-visible) { outline: none; }
 
 @media (max-width: 1000px) {
   header.ux4g-navbar, .header-inner { gap: .8rem; }
-  nav, .ux4g-navbar-links { order: 3; flex: 1 0 100%; width: 100%; padding-top: .65rem; border-top: 1px solid var(--line); }
+  .menu-toggle { display: inline-flex; margin-inline-start: auto; }
+  nav, .ux4g-navbar-links { order: 4; display: none; flex: 1 0 100%; width: 100%; padding: .5rem 0 0; border-top: 1px solid var(--line); }
+  nav.is-open, .ux4g-navbar-links.is-open { display: flex; }
   .service-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
@@ -476,8 +479,11 @@ main:focus:not(:focus-visible) { outline: none; }
   #accessTools { margin-inline-start: 0; }
   .access-label { width: 100%; }
   .access-controls { max-width: 100%; }
-  nav, .ux4g-navbar-links { gap: .25rem; }
-  nav a { flex: 1 1 auto; padding: .6rem .5rem; font-size: .9375rem; }
+  .menu-toggle { min-width: 44px; }
+  nav, .ux4g-navbar-links { gap: .25rem; align-items: stretch; }
+  nav a { flex: 1 1 100%; justify-content: flex-start; padding: .65rem .75rem; font-size: .9375rem; }
+  nav .language-control { width: 100%; padding: .5rem .75rem; }
+  #accessTools { order: 5; flex: 1 0 100%; }
   #language { flex: 1 1 auto; }
   .language-control { flex: 1 1 100%; justify-content: space-between; margin: .25rem 0 0; }
   .language-control #language { flex: 0 1 65%; }
@@ -527,4 +533,24 @@ main:focus:not(:focus-visible) { outline: none; }
   body, .panel, .ticket-document, .hero { background: #fff; color: #000; box-shadow: none; }
   .record-layout { display: block; }
   .panel, .ticket-document, .timeline article { break-inside: avoid; }
+}
+
+
+/* Compact disclosure navigation */
+@media (max-width: 1000px) {
+  .site-header { align-items: center; }
+  .brand { flex: 0 1 auto; }
+  .menu-toggle { flex: 0 0 auto; }
+}
+@media (min-width: 1001px) {
+  nav, .ux4g-navbar-links { display: flex !important; }
+  .menu-toggle { display: none !important; }
+}
+@media (max-width: 760px) {
+  .site-header { display: flex; }
+  nav.is-open { flex-direction: column; align-items: stretch; }
+  nav a { width: 100%; text-align: start; }
+  .language-control { width: 100%; }
+  #accessTools { order: 5; flex: 1 0 100%; }
+  .access-group { width: 100%; }
 }

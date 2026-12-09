@@ -580,6 +580,23 @@ async function render(savedView=null) {
   nav.setAttribute('aria-label',t('Main navigation'));
   nav.innerHTML=`<a href="#home">${t('Home')}</a><a href="#find">${residentTitle()}</a><a href="#help">${t('Help')}</a><a href="#staff" class="staff-nav">${t('Staff workspace')}</a>
     <label class="language-control"><span>${t('Language')}</span><select class="ux4g-form-select ux4g-form-select-s" id="language" aria-label="${t('Language')}"><option value="gu" lang="gu">ગુજરાતી</option><option value="en" lang="en">English</option><option value="hi" lang="hi">हिन्दी</option></select></label>`;
+  const menuToggle=document.querySelector('#menuToggle');
+  const closeMenu=()=>{
+    nav.classList.remove('is-open');
+    menuToggle.setAttribute('aria-expanded','false');
+    menuToggle.setAttribute('aria-label',t('Open navigation'));
+    menuToggle.querySelector('span').textContent=t('Menu');
+  };
+  menuToggle.onclick=()=>{
+    const open=menuToggle.getAttribute('aria-expanded')!=='true';
+    menuToggle.setAttribute('aria-expanded',String(open));
+    menuToggle.setAttribute('aria-label',t(open?'Close navigation':'Open navigation'));
+    menuToggle.querySelector('span').textContent=t(open?'Close':'Menu');
+    nav.classList.toggle('is-open',open);
+  };
+  document.onkeydown=event=>{if(event.key==='Escape'&&menuToggle.getAttribute('aria-expanded')==='true'){closeMenu();menuToggle.focus()}};
+  nav.onclick=event=>{if(event.target.closest('a'))closeMenu()};
+  closeMenu();
   document.querySelector('.skip').textContent=t('Skip to content');
   document.querySelector('.brand span:last-child').innerHTML=esc(t('Gram Setu'))+'<small>'+esc(t('Panchayat help desk'))+'</small>';
   document.querySelector('footer').innerHTML=`<strong>${t('Gram Setu')}</strong><span>${t('Panchayat help desk')}</span><a href="#help">${t('Contact and help')}</a><a href="#staff">${t('Staff workspace')}</a>`;
