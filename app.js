@@ -581,17 +581,21 @@ async function render(savedView=null) {
   nav.innerHTML=`<a href="#home">${t('Home')}</a><a href="#find">${residentTitle()}</a><a href="#help">${t('Help')}</a><a href="#staff" class="staff-nav">${t('Staff workspace')}</a>
     <label class="language-control"><span>${t('Language')}</span><select class="ux4g-form-select ux4g-form-select-s" id="language" aria-label="${t('Language')}"><option value="gu" lang="gu">ગુજરાતી</option><option value="en" lang="en">English</option><option value="hi" lang="hi">हिन्दी</option></select></label>`;
   const menuToggle=document.querySelector('#menuToggle');
+  const displayOptions=document.querySelector('.display-options');
+  displayOptions.querySelector('summary').textContent=t('Accessibility');
   const closeMenu=()=>{
+    displayOptions.open=false;
     nav.classList.remove('is-open');
     menuToggle.setAttribute('aria-expanded','false');
     menuToggle.setAttribute('aria-label',t('Open navigation'));
-    menuToggle.querySelector('span').textContent=t('Menu');
+    menuToggle.querySelector('span').textContent=({gu:'મેનુ',hi:'मेन्यू',en:'Menu'})[lang()];
   };
   menuToggle.onclick=()=>{
     const open=menuToggle.getAttribute('aria-expanded')!=='true';
+    if(!open)displayOptions.open=false;
     menuToggle.setAttribute('aria-expanded',String(open));
     menuToggle.setAttribute('aria-label',t(open?'Close navigation':'Open navigation'));
-    menuToggle.querySelector('span').textContent=t(open?'Close':'Menu');
+    menuToggle.querySelector('span').textContent=(open?{gu:'બંધ કરો',hi:'बंद करें',en:'Close'}:{gu:'મેનુ',hi:'मेन्यू',en:'Menu'})[lang()];
     nav.classList.toggle('is-open',open);
   };
   document.onkeydown=event=>{if(event.key==='Escape'&&menuToggle.getAttribute('aria-expanded')==='true'){closeMenu();menuToggle.focus()}};

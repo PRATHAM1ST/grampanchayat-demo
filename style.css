@@ -554,3 +554,16 @@ main:focus:not(:focus-visible) { outline: none; }
   #accessTools { order: 5; flex: 1 0 100%; }
   .access-group { width: 100%; }
 }
+
+.site-header .display-options { position: relative; margin: 0; }
+.display-options summary { cursor: pointer; padding: .65rem; min-height: 44px; font-weight: 600; }
+.display-options #accessTools { position: absolute; z-index: 8; inset-inline-end: 0; top: 100%; width: max-content; max-width: min(24rem, 85vw); padding: .5rem; border: 1px solid var(--line); border-radius: 9px; background: var(--plain); box-shadow: var(--shadow); }
+@media (min-width: 1001px) {
+  header.site-header { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: .6rem; }
+  .site-header nav { justify-content: flex-end; }
+}
+@media (max-width: 1000px) {
+  .site-header .display-options { display: none; order: 5; flex-basis: 100%; }
+  .site-header nav.is-open + .display-options { display: block; }
+  .display-options #accessTools { position: static; max-width: 100%; }
+}
